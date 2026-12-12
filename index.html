@@ -2119,6 +2119,13 @@
       <div class="admin-panel-content active" id="tab-dishes">
         <div class="admin-add-row">
           <button class="btn-add-new" onclick="addNewDish()">➕ إضافة طبق جديد</button>
+          <button class="btn-add-new" onclick="testImageUploadFromGallery()" style="background:linear-gradient(135deg, var(--gold), var(--gold-bright));margin-right:8px;">🖼️ رفع صورة ← رابط مباشر</button>
+        </div>
+        <div style="background:rgba(212, 175, 55, 0.08);border:1px solid rgba(212, 175, 55, 0.2);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--gold-soft);margin-bottom:14px;line-height:1.6;">
+          💡 <b>كيف يعمل رفع الصور؟</b><br>
+          • اضغط "📤 رفع صورة" داخل أي بطاقة منتج لرفع صورة من المعرض مباشرة.<br>
+          • الصورة تُرفع على Google Drive ويتولّد رابط مباشر يُكتب تلقائياً في حقل رابط الصورة.<br>
+          • أو اضغط الزر "🖼️ رفع صورة ← رابط مباشر" بالأعلى للحصول على رابط لصقه يدوياً.
         </div>
         <div class="dish-edit-list" id="dishEditList"></div>
         <div class="save-bar">
@@ -2161,10 +2168,12 @@
           <input type="password" id="setPassword" placeholder="كلمة مرور جديدة" />
         </div>
         <div class="settings-field">
-          <label>رابط Google Apps Script (للكتابة في الشيت)</label>
+          <label>رابط Google Apps Script (لكتابة الأطباق + رفع الصور على Drive)</label>
           <input type="text" id="setAppsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr" style="text-align:right;" />
-          <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.5;">
-            ⚙ يُستخدم لحفظ تعديلات الأطباق مباشرة في Google Sheets (مجاني وغير محدود).<br>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.6;">
+            ⚙ يُستخدم لـ:<br>
+            ① حفظ تعديلات الأطباق مباشرة في Google Sheets (مجاني وغير محدود).<br>
+            ② <b style="color:var(--gold-bright);">رفع الصور من المعرض إلى Google Drive والحصول على رابط مباشر</b> يُكتب في حقل رابط الصورة.<br>
             <a href="https://script.google.com" target="_blank" style="color:var(--gold-soft);text-decoration:underline;">انقر هنا لإنشاء السكريبت</a> — انسخ الكود من ملف <code style="background:rgba(212, 175, 55, 0.1);color:var(--gold-soft);padding:2px 6px;border-radius:4px;">apps-script-code.gs</code> المرفق.
           </div>
         </div>
@@ -2916,17 +2925,56 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-/* ============ ADMIN: SECRET TRIGGER (5 clicks on logo) ============ */
+/* ============ ADMIN: SECRET TRIGGER (7 clicks on logo) ============ */
 let logoClicks = 0;
 let logoTimer = null;
+let logoFeedbackTimer = null;
 function handleLogoClick() {
   logoClicks++;
   clearTimeout(logoTimer);
-  logoTimer = setTimeout(() => { logoClicks = 0; }, 1500);
-  if (logoClicks >= 5) {
+  // إعادة ضبط العداد بعد 2 ثانية إذا لم يُكمل 7 نقرات
+  logoTimer = setTimeout(() => { logoClicks = 0; hideLogoClickFeedback(); }, 2000);
+
+  // عرض تغذية راجعة بصرية خفيفة للمستخدم أثناء النقرات
+  showLogoClickFeedback(logoClicks);
+
+  if (logoClicks >= 7) {
     logoClicks = 0;
+    hideLogoClickFeedback();
     openAdmin();
   }
+}
+
+/* عرض نقاط صغيرة تشير لتقدّم النقرات نحو فتح لوحة الإدارة */
+function showLogoClickFeedback(count) {
+  let el = document.getElementById('logoClickFeedback');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'logoClickFeedback';
+    el.style.cssText = 'position:fixed;top:84px;left:50%;transform:translateX(-50%);' +
+      'background:rgba(13,10,8,0.92);backdrop-filter:blur(12px);' +
+      'border:1px solid rgba(212,175,55,0.45);border-radius:999px;' +
+      'padding:8px 16px;font-size:12px;font-weight:800;color:var(--gold-bright);' +
+      'box-shadow:0 8px 22px rgba(0,0,0,0.5),0 0 14px rgba(212,175,55,0.25);' +
+      'z-index:9999;display:flex;align-items:center;gap:8px;pointer-events:none;' +
+      'opacity:0;transition:opacity .2s ease;font-family:Tajawal,Cairo,sans-serif;';
+    document.body.appendChild(el);
+  }
+  const remaining = 7 - count;
+  // نقاط مرئية للنقرات المنجزة
+  const dotsHtml = Array.from({length: 7}, (_, i) =>
+    `<span style="width:8px;height:8px;border-radius:50%;background:${i < count ? 'var(--gold-bright)' : 'rgba(255,255,255,0.2)'};${i < count ? 'box-shadow:0 0 6px var(--gold-bright);' : ''}"></span>`
+  ).join('');
+  el.innerHTML = `<span>أكمل ${remaining} نقرة${remaining === 1 ? '' : 'ات'} لفتح لوحة الإدارة</span><div style="display:flex;gap:4px;">${dotsHtml}</div>`;
+  el.style.opacity = '1';
+  clearTimeout(logoFeedbackTimer);
+  // إخفاء تلقائي بعد 1.8 ثانية من آخر نقرة
+  logoFeedbackTimer = setTimeout(hideLogoClickFeedback, 1800);
+}
+
+function hideLogoClickFeedback() {
+  const el = document.getElementById('logoClickFeedback');
+  if (el) el.style.opacity = '0';
 }
 
 /* ============ ADMIN MODAL ============ */
@@ -3163,6 +3211,170 @@ function deleteDish(i) {
   showToast('سيُحذف الطبق نهائياً عند الضغط على "حفظ التغييرات"');
 }
 
+/* ============================================================
+   رفع الصور إلى Google Drive عبر Apps Script والحصول على رابط مباشر
+   ============================================================
+   نمط العملية (خطوتان لتفادي قيود no-cors):
+     1) POST (no-cors): رفع الصورة بصيغة base64 إلى Apps Script.
+        يقوم السكريبت بحفظها في مجلد Google Drive، يجعلها عامّة،
+        ويخزّن تعيين (requestId → directUrl) في CacheService لمدة 5 دقائق.
+     2) GET JSONP: نطلب الرابط من Apps Script عبر <script> tag مع callback.
+        Apps Script يعيد: callback({ ok: true, url: "https://..." })
+        هذا الأسلوب يعمل من أي نطاق بدون قيود CORS.
+   ============================================================ */
+async function uploadImageToAppsScript(file) {
+  const settings = loadSettings();
+  if (!settings.appsScriptUrl) {
+    throw new Error('APPS_SCRIPT_NOT_CONFIGURED');
+  }
+
+  // التحقق من حجم الصورة (الحد الأقصى 5 ميجابايت)
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('الصورة كبيرة جداً (الحد الأقصى 5 ميجابايت)');
+  }
+
+  // توليد معرّف فريد لهذا الطلب
+  const requestId = 'req_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+
+  // قراءة الملف كـ base64
+  const reader = new FileReader();
+  const dataUrl = await new Promise((resolve, reject) => {
+    reader.onload = ev => resolve(ev.target.result);
+    reader.onerror = () => reject(new Error('FileReader failed'));
+    reader.readAsDataURL(file);
+  });
+  const base64Data = dataUrl.split(',')[1];
+
+  // اسم ملف آمن
+  const safeName = (file.name || 'image').replace(/[^\w.-]/g, '_').slice(0, 40);
+  const ext = (file.name || '').split('.').pop().replace(/[^\w]/g, '').slice(0, 5);
+  const fileName = `chm_${Date.now()}_${safeName}${ext ? '.' + ext : ''}`;
+
+  // خطوة 1: POST رفع الصورة (no-cors — لا نستطيع قراءة الرد مباشرة)
+  const payload = {
+    action: 'uploadImage',
+    requestId: requestId,
+    fileName: fileName,
+    mimeType: file.type || 'image/jpeg',
+    data: base64Data
+  };
+
+  try {
+    await fetch(settings.appsScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      mode: 'no-cors'
+    });
+  } catch (err) {
+    throw new Error('فشل إرسال الصورة إلى السيرفر: ' + err.message);
+  }
+
+  // خطوة 2: استرجاع الرابط المباشر عبر JSONP (GET)
+  // نجرب عدة مرات لأن Apps Script قد يحتاج بضع ثوانٍ للمعالجة
+  const directUrl = await new Promise((resolve, reject) => {
+    let attempts = 0;
+    const maxAttempts = 8;
+    let scriptEl = null;
+    let timeoutHandle = null;
+    const callbackName = '_chmImgCb_' + requestId.replace(/[^a-zA-Z0-9]/g, '');
+
+    function cleanup() {
+      if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+      scriptEl = null;
+      try { delete window[callbackName]; } catch { window[callbackName] = undefined; }
+      clearTimeout(timeoutHandle);
+    }
+
+    function tryFetch() {
+      attempts++;
+      if (attempts > maxAttempts) {
+        cleanup();
+        reject(new Error('لم يصل الرابط بعد من عدة محاولات'));
+        return;
+      }
+
+      // تعريف دالة callback عامة تستلم الرد
+      window[callbackName] = function(data) {
+        cleanup();
+        if (data && data.ok === true && data.url) {
+          resolve(data.url);
+        } else if (data && data.error) {
+          reject(new Error(data.error));
+        } else {
+          // الإجابة غير جاهزة بعد — أعد المحاولة
+          setTimeout(tryFetch, 900);
+        }
+      };
+
+      // بناء URL مع callback
+      const base = settings.appsScriptUrl;
+      const sep = base.indexOf('?') >= 0 ? '&' : '?';
+      const url = base + sep +
+        'action=getImageUrl' +
+        '&requestId=' + encodeURIComponent(requestId) +
+        '&callback=' + encodeURIComponent(callbackName);
+
+      scriptEl = document.createElement('script');
+      scriptEl.async = true;
+      scriptEl.src = url;
+
+      // مهلة 6 ثوان لكل محاولة
+      timeoutHandle = setTimeout(() => {
+        cleanup();
+        // أعد المحاولة بعد مهلة قصيرة
+        setTimeout(tryFetch, 400);
+      }, 6000);
+
+      scriptEl.onerror = function() {
+        cleanup();
+        setTimeout(tryFetch, 600);
+      };
+
+      document.head.appendChild(scriptEl);
+    }
+
+    // ننتظر قليلاً قبل أول محاولة لإعطاء الوقت للـ POST للوصول
+    setTimeout(tryFetch, 700);
+  });
+
+  return directUrl;
+}
+
+/* دالة مساعدة لاختبار رفع صورة من المعرض دون ربطها بمنتج (زر مستقل) */
+async function testImageUploadFromGallery() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const settings = loadSettings();
+    if (!settings.appsScriptUrl) {
+      alert('لم يتم ضبط رابط Google Apps Script في الإعدادات.\nافتح الإعدادات وأدخل رابط الـ Web App.');
+      return;
+    }
+    showToast('⏳ جاري رفع الصورة...');
+    try {
+      const url = await uploadImageToAppsScript(file);
+      showToast('✓ تم الحصول على الرابط المباشر');
+      // عرض الرابط في نافذة قابلة للنسخ
+      const msg = 'تم رفع الصورة بنجاح ✓\n\nالرابط المباشر:\n' + url + '\n\nانسخ الرابط والصقه في حقل رابط الصورة للمنتج.';
+      alert(msg);
+      // محاولة نسخه للحافظة تلقائياً
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('✓ تم نسخ الرابط للحافظة');
+      } catch {}
+    } catch (err) {
+      console.error(err);
+      showToast('⚠ فشل رفع الصورة: ' + err.message);
+      alert('فشل رفع الصورة:\n' + err.message);
+    }
+  };
+  input.click();
+}
+
 async function handleImageUpload(e, i) {
   const file = e.target.files[0];
   if (!file) return;
@@ -3172,52 +3384,38 @@ async function handleImageUpload(e, i) {
   if (!d) return;
 
   // عرض حالة رفع مؤقتة
-  showToast('⏳ جاري رفع الصورة…');
+  showToast('⏳ جاري رفع الصورة إلى Google Drive...');
 
-  // المحاولة الأولى: رفع الصورة إلى Google Drive عبر Apps Script
+  // التحقق من حجم الصورة (الحد الأقصى 5 ميجابايت)
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('⚠ حجم الصورة كبير جداً (الحد الأقصى 5 ميجابايت)');
+    e.target.value = '';
+    return;
+  }
+
   const settings = loadSettings();
+
+  // المحاولة الأولى: رفع عبر Apps Script والحصول على رابط مباشر من Google Drive
   if (settings.appsScriptUrl) {
     try {
-      // نحوّل الصورة إلى base64 لإرسالها
-      const reader = new FileReader();
-      const dataUrl = await new Promise((resolve, reject) => {
-        reader.onload = ev => resolve(ev.target.result);
-        reader.onerror = () => reject(new Error('FileReader failed'));
-        reader.readAsDataURL(file);
-      });
-
-      // إرسال الصورة إلى Apps Script كـ JSON (no-cors)
-      const base64Data = dataUrl.split(',')[1];
-      const payload = {
-        action: 'uploadImage',
-        fileName: `chm-${Date.now()}-${file.name.replace(/[^\w.-]/g, '')}`,
-        mimeType: file.type || 'image/jpeg',
-        data: base64Data
-      };
-
-      await fetch(settings.appsScriptUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-        mode: 'no-cors'
-      });
-
-      // نحتفظ بنسخة base64 محلية للعرض
-      d.__pendingImage = dataUrl;
-      d.defaultImage   = dataUrl;
+      const publicUrl = await uploadImageToAppsScript(file);
+      d.defaultImage    = publicUrl;   // رابط مباشر قابل للعرض
+      d.__pendingImage  = publicUrl;
       d.__imageUploaded = true;
       renderDishEditor();
-      showToast('✓ تم رفع الصورة للسيرفر (ستُحفظ في Drive عند الحفظ)');
+      showToast('✓ تم رفع الصورة والحصول على الرابط المباشر');
       return;
     } catch (err) {
       console.warn('Apps Script image upload failed:', err);
       showToast('⚠ تعذّر رفع الصورة للسيرفر، نحتفظ بها محلياً');
     }
+  } else {
+    showToast('⚠ لم يتم ضبط Apps Script — الصورة ستُحفظ محلياً فقط');
   }
 
-  // الاحتياط: استخدام base64 محلياً
+  // الاحتياط: استخدام base64 محلياً (لن يُحفظ في الشيت لأن الرابط سيكون طويلاً جداً)
   if (file.size > 800 * 1024) {
-    if (!confirm('الصورة كبيرة (' + Math.round(file.size / 1024) + 'KB). قد لا تعمل بشكل جيد. متابعة على أي حال؟')) {
+    if (!confirm('الصورة كبيرة (' + Math.round(file.size / 1024) + 'KB) ولن تُحفظ في الشيت. متابعة على أي حال؟')) {
       e.target.value = '';
       return;
     }
@@ -3227,7 +3425,7 @@ async function handleImageUpload(e, i) {
     d.__pendingImage = ev.target.result;
     d.defaultImage   = ev.target.result;
     renderDishEditor();
-    showToast('تم رفع الصورة محلياً ✓ (لم تُحفظ بعد)');
+    showToast('تم رفع الصورة محلياً ✓ (لن تُحفظ في الشيت — فعّل Apps Script للرفع الفعلي)');
   };
   reader.readAsDataURL(file);
 }
@@ -4089,7 +4287,7 @@ function init() {
   const heroBtn = document.getElementById('heroOrderBtn');
   if (heroBtn) heroBtn.addEventListener('click', openCart);
 
-  // Logo 5-click secret trigger (both topbar and footer logos)
+  // Logo 7-click secret trigger (both topbar and footer logos)
   document.querySelectorAll('.brand-logo').forEach(logo => {
     logo.style.cursor = 'pointer';
     logo.addEventListener('click', handleLogoClick);
